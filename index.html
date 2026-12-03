@@ -510,6 +510,7 @@ details.logbox summary{cursor:pointer;color:var(--muted);font-size:14px;padding:
   <div class="topbar">
     <span class="brandline">VOICE AIRWAYS · STUDENT DAY</span>
     <div class="tools">
+      <button class="iconbtn talkbtn" id="openTalk" title="مترجم المحادثة" aria-label="مترجم المحادثة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M15 9h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3a2 2 0 0 1-2-2"/></svg>مترجم</button>
       <button class="iconbtn" id="openSettings" title="إعدادات المنظمين" aria-label="إعدادات المنظمين">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -2997,5 +2998,298 @@ setPhase(0);
 refreshCredits();
 retryPending();
 </script>
+<!-- ================= Conversation translator (its own design, opened from the top bar) ================= -->
+<style>
+#talk{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:1fr auto 1fr;background:#07090d;color:#eef3f1;font-family:var(--f-body);height:100vh;height:100dvh;overflow:hidden}
+#talk[hidden]{display:none}
+#talk .half{position:relative;display:flex;flex-direction:column;min-height:0;padding:14px 16px 16px;--tone:#3ee0b5;--tone2:#0f3b33;background:radial-gradient(120% 90% at 50% 100%,rgba(62,224,181,.16),transparent 60%),#0b1513}
+#talk .half.b{--tone:#8fa8ff;--tone2:#1c2546;background:radial-gradient(120% 90% at 50% 100%,rgba(143,168,255,.16),transparent 60%),#0c0f1c}
+#talk.face .half.b{transform:rotate(180deg)}
+#talk .hd{display:flex;align-items:center;gap:8px}
+#talk select{flex:1;min-width:0;appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#eef3f1;border-radius:14px;padding:10px 14px;font:inherit;font-size:16px;font-weight:600}
+#talk .vchip{min-width:44px;font-size:16px!important;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#cfd8d5;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+#talk .vchip.mine{border-color:var(--tone);color:var(--tone)}
+#talk .tklog{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:12px 2px;scroll-behavior:smooth}
+#talk .bub{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.6;font-size:17px;word-wrap:break-word}
+#talk .bub.me{align-self:flex-start;background:rgba(255,255,255,.06);color:#c9d3d0;border-bottom-right-radius:6px}
+#talk .bub.them{align-self:flex-end;background:var(--tone2);color:#fff;font-size:20px;font-weight:600;border-bottom-left-radius:6px;display:flex;gap:10px;align-items:flex-start}
+#talk .bub.them button{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:var(--tone);color:#06110e;cursor:pointer;font-size:12px;margin-top:2px}
+#talk .bub small{display:block;font-size:13px;font-weight:400;opacity:.75;margin-top:4px}
+#talk .bub.sys{align-self:center;background:none;color:#8b9693;font-size:14px;padding:4px}
+#talk .ft{display:flex;flex-direction:column;align-items:center;gap:8px}
+#talk .mic{position:relative;width:96px;height:96px;border-radius:50%;border:0;cursor:pointer;background:var(--tone);color:#06110e;display:grid;place-items:center;box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 0 0 var(--tone);transition:transform .15s}
+#talk .mic svg{width:40px;height:40px}
+#talk .mic:active{transform:scale(.96)}
+#talk .mic::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--tone);opacity:0;transform:scale(calc(1 + var(--lvl,0)*.35));transition:transform .08s}
+#talk .half.rec .mic{background:#ff5a6b;color:#fff}
+#talk .half.rec .mic::before{opacity:.8;border-color:#ff5a6b}
+#talk .half.busy .mic{background:rgba(255,255,255,.12);color:var(--tone)}
+#talk .half.busy .mic svg{animation:tkspin 1s linear infinite}
+#talk .half.off .mic{opacity:.3;pointer-events:none}
+@keyframes tkspin{to{transform:rotate(360deg)}}
+#talk .hint{font-size:15px;color:#aab6b2;min-height:22px;text-align:center}
+#talk .mid{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px;background:#05070a;border-block:1px solid rgba(255,255,255,.08)}
+#talk .mid button{white-space:nowrap;height:40px;min-width:40px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e6ecea;font:inherit;font-size:14px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#talk .mid button.on{border-color:#3ee0b5;color:#3ee0b5}
+#talk .mid .x{font-size:18px;padding:0}
+#talk .mid .brand{font-size:11px;letter-spacing:.2em;color:#6f7b78;direction:ltr;margin-inline-end:auto}
+@media (max-width:520px){#talk .mid .brand{display:none}}
+@media (min-aspect-ratio:1/1){
+  #talk{grid-template-rows:auto 1fr;grid-template-columns:1fr 1fr}
+  #talk .mid{grid-column:1/-1;grid-row:1}
+  #talk .half.a{grid-column:2;grid-row:2} #talk .half.b{grid-column:1;grid-row:2}
+  #talk.face .half.b{transform:none}
+  #talk .mid .flip{display:none}
+}
+.talkbtn{width:auto!important;padding:0 14px;gap:6px;display:inline-flex!important;align-items:center;border-radius:999px!important;font:inherit;font-size:14px}
+.talkbtn svg{width:18px;height:18px}
+</style>
+
+<div id="talk" class="face" hidden role="dialog" aria-label="مترجم المحادثة">
+  <section class="half b" id="tkB">
+    <div class="hd"><select id="tkLangB" aria-label="Language"></select><button class="vchip" id="tkVoiceB" type="button"></button></div>
+    <div class="tklog" id="tkLogB" aria-live="polite"></div>
+    <div class="ft"><button class="mic" id="tkMicB" type="button" aria-label="Speak"></button><div class="hint" id="tkHintB"></div></div>
+  </section>
+  <div class="mid">
+    <span class="brand">VOICE AIRWAYS · INTERPRETER</span>
+    <button type="button" class="flip on" id="tkFlip" title="الطرف الثاني مقابلك على الطاولة">⇅ وجه لوجه</button>
+    <button type="button" id="tkClone" title="كل واحد يسمع الترجمة بصوت اللي تكلم">👥 بأصواتنا</button>
+    <button type="button" class="x" id="tkClose" aria-label="إغلاق">✕</button>
+  </div>
+  <section class="half a" id="tkA">
+    <div class="hd"><select id="tkLangA" aria-label="اللغة"></select><button class="vchip" id="tkVoiceA" type="button"></button></div>
+    <div class="tklog" id="tkLogA" aria-live="polite"></div>
+    <div class="ft"><button class="mic" id="tkMicA" type="button" aria-label="تكلّم"></button><div class="hint" id="tkHintA"></div></div>
+  </section>
+</div>
+
+<script>
+/* ================= Conversation translator =================
+   Two people face to face, one phone between them. Each taps their own button and speaks; it stops by itself
+   after a short silence. Then: speech-to-text → Claude (knows Saudi dialects and the conversation so far)
+   → speech in the listener's language. Optionally each side hears the other in that person's own voice
+   (cloned after ~12 s of their speech, deleted when the conversation is closed). */
+const TK_LANGS = [
+  {c:'ar', n:'العربية (السعودية)', en:'Arabic (Saudi dialects)', rtl:1, s:['اضغط وتكلّم','أسمعك… وأوقف لحالي لما تسكت','أترجم…','ما وضح الكلام، عِده مرة ثانية']},
+  {c:'en', n:'English', en:'English', s:['Tap and speak','Listening…','Translating…',"Didn't catch that, please repeat"]},
+  {c:'ur', n:'اردو', en:'Urdu', rtl:1, s:['دبائیں اور بولیں','سن رہا ہوں…','ترجمہ ہو رہا ہے…','سمجھ نہیں آیا، دوبارہ بولیں']},
+  {c:'hi', n:'हिन्दी', en:'Hindi', s:['टैप करें और बोलें','सुन रहा हूँ…','अनुवाद हो रहा है…','समझ नहीं आया, फिर से बोलें']},
+  {c:'bn', n:'বাংলা', en:'Bengali', s:['চাপুন এবং বলুন','শুনছি…','অনুবাদ হচ্ছে…','বুঝতে পারিনি, আবার বলুন']},
+  {c:'tl', n:'Filipino', en:'Filipino (Tagalog)', s:['Pindutin at magsalita','Nakikinig…','Isinasalin…','Hindi ko narinig, pakiulit po']},
+  {c:'id', n:'Bahasa Indonesia', en:'Indonesian', s:['Ketuk dan bicara','Mendengarkan…','Menerjemahkan…','Kurang jelas, tolong ulangi']},
+  {c:'ms', n:'Bahasa Melayu', en:'Malay', s:['Ketik dan bercakap','Mendengar…','Menterjemah…','Kurang jelas, sila ulang']},
+  {c:'fr', n:'Français', en:'French', s:['Touchez et parlez','J’écoute…','Traduction…','Je n’ai pas compris, répétez']},
+  {c:'es', n:'Español', en:'Spanish', s:['Toca y habla','Escuchando…','Traduciendo…','No entendí, repite por favor']},
+  {c:'pt', n:'Português', en:'Portuguese', s:['Toque e fale','Ouvindo…','Traduzindo…','Não entendi, repita por favor']},
+  {c:'de', n:'Deutsch', en:'German', s:['Tippen und sprechen','Ich höre zu…','Übersetze…','Nicht verstanden, bitte wiederholen']},
+  {c:'it', n:'Italiano', en:'Italian', s:['Tocca e parla','Ti ascolto…','Traduco…','Non ho capito, ripeti per favore']},
+  {c:'tr', n:'Türkçe', en:'Turkish', s:['Dokun ve konuş','Dinliyorum…','Çeviriyorum…','Anlaşılmadı, tekrar söyleyin']},
+  {c:'ru', n:'Русский', en:'Russian', s:['Нажмите и говорите','Слушаю…','Перевожу…','Не расслышал, повторите']},
+  {c:'fa', n:'فارسی', en:'Persian', rtl:1, s:['بزنید و صحبت کنید','گوش می‌دهم…','در حال ترجمه…','متوجه نشدم، دوباره بگویید']},
+  {c:'zh', n:'中文', en:'Mandarin Chinese (Simplified)', s:['点击说话','正在听…','正在翻译…','没听清，请再说一遍']},
+  {c:'ja', n:'日本語', en:'Japanese', s:['タップして話す','聞いています…','翻訳中…','聞き取れませんでした。もう一度どうぞ']},
+  {c:'ko', n:'한국어', en:'Korean', s:['탭하고 말하세요','듣고 있어요…','번역 중…','잘 못 들었어요. 다시 말해 주세요']},
+  {c:'no', n:'Norsk', en:'Norwegian (Bokmål)', s:['Trykk og snakk','Lytter…','Oversetter…','Fikk ikke med meg det, gjenta']},
+];
+// speech-to-text language codes (ISO 639-3) back to ours, to notice when someone pressed the other side's button
+const TK_ISO3 = {ara:'ar',eng:'en',urd:'ur',hin:'hi',ben:'bn',fil:'tl',tgl:'tl',ind:'id',msa:'ms',zsm:'ms',may:'ms',fra:'fr',fre:'fr',spa:'es',por:'pt',deu:'de',ger:'de',ita:'it',tur:'tr',rus:'ru',fas:'fa',per:'fa',pes:'fa',zho:'zh',chi:'zh',cmn:'zh',jpn:'ja',kor:'ko',nor:'no',nob:'no'};
+// the fast voice model covers these; the others use the main model
+const TK_FLASH = new Set(['en','ja','zh','de','hi','fr','ko','pt','it','es','id','tr','tl','ar','ms','ru','no']);
+// ready-made voices until a cloned voice exists (male, female)
+const TK_VOICES = {m:'JBFqnCBsd6RMkjVDRZzb', f:'EXAVITQu4vr4xnSDxMaL'};
+
+const tk = {
+  side:{A:{lang:'ar', g:'m', voice:null, audio:[], secs:0, cloning:false}, B:{lang:'en', g:'f', voice:null, audio:[], secs:0, cloning:false}},
+  hist:[], busy:false, rec:null, clone:false, player:null
+};
+try { const s = JSON.parse(localStorage.getItem('voiceTripTalk')||'{}'); if (s.A) tk.side.A.lang = s.A; if (s.B) tk.side.B.lang = s.B; if (s.gA) tk.side.A.g = s.gA; if (s.gB) tk.side.B.g = s.gB; } catch(e){}
+const tkSave = () => { try { localStorage.setItem('voiceTripTalk', JSON.stringify({A:tk.side.A.lang, B:tk.side.B.lang, gA:tk.side.A.g, gB:tk.side.B.g})); } catch(e){} };
+const tkL = c => TK_LANGS.find(x=>x.c===c) || TK_LANGS[1];
+const other = k => k === 'A' ? 'B' : 'A';
+const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const SPIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"/></svg>';
+
+function tkFill(){
+  for (const k of ['A','B']){
+    const sel = $('tkLang'+k); sel.innerHTML = TK_LANGS.map(l=>`<option value="${l.c}">${l.n}</option>`).join(''); sel.value = tk.side[k].lang;
+    $('tkMic'+k).innerHTML = MIC_SVG;
+  }
+  tkRefresh();
+}
+function tkRefresh(){
+  for (const k of ['A','B']){
+    const s = tk.side[k], l = tkL(s.lang), half = $('tk'+k);
+    half.dir = l.rtl ? 'rtl' : 'ltr'; half.lang = l.c;
+    const v = $('tkVoice'+k);
+    v.textContent = s.voice ? '🎙️ ✓' : (s.g === 'm' ? '👨' : '👩'); v.classList.toggle('mine', !!s.voice);
+    v.title = s.voice ? 'نسخة من صوت المتكلم' : 'صوت جاهز: اضغط للتبديل بين رجل وامرأة';
+    const st = half.classList.contains('rec') ? 1 : half.classList.contains('busy') ? 2 : 0;
+    $('tkHint'+k).textContent = l.s[st];
+    half.classList.toggle('off', tk.busy && !half.classList.contains('rec') && !half.classList.contains('busy'));
+  }
+}
+function tkBubble(k, cls, text, extra){
+  const box = $('tkLog'+k), b = document.createElement('div'); b.className = 'bub ' + cls;
+  if (extra && extra.play){ const p = document.createElement('button'); p.type = 'button'; p.textContent = '▶'; p.onclick = ()=>tkPlay(extra.play); b.appendChild(p); }
+  const t = document.createElement('div'); t.textContent = text;
+  if (extra && extra.note){ const n = document.createElement('small'); n.textContent = extra.note; t.appendChild(n); }
+  b.appendChild(t); box.appendChild(b); box.scrollTop = box.scrollHeight; return b;
+}
+
+/* ---- audio out: one element, unlocked by the first tap (iPhone plays only after a tap) ---- */
+function tkPlayer(){ if (!tk.player){ tk.player = new Audio(); tk.player.playsInline = true; } return tk.player; }
+function tkUnlock(){ const a = tkPlayer(); if (a.dataset.ok) return; a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='; a.play().then(()=>{ a.dataset.ok = 1; }).catch(()=>{}); }
+function tkPlay(blob){ return new Promise(res=>{ const a = tkPlayer(); a.onended = a.onerror = ()=>res(); a.src = URL.createObjectURL(blob); a.play().catch(()=>res()); }); }
+
+/* ---- recording with automatic stop after silence ---- */
+async function tkStart(k){
+  if (tk.busy) return;
+  tkUnlock();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:1}}); }
+  catch(e){ tkBubble(k, 'sys', '🎙️ ✕'); log('talk mic: '+e.message); return; }
+  const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), an = ac.createAnalyser(); an.fftSize = 1024;
+  ac.createMediaStreamSource(stream).connect(an);
+  const mr = new MediaRecorder(stream), chunks = [];
+  mr.ondataavailable = e=>{ if (e.data && e.data.size) chunks.push(e.data); };
+  const r = tk.rec = {k, mr, stream, ac, t0:performance.now(), spoke:0, quietSince:0, raf:0};
+  tk.busy = true; $('tk'+k).classList.add('rec'); tkRefresh();
+  const buf = new Float32Array(an.fftSize);
+  const loop = () => {
+    if (tk.rec !== r) return;
+    an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v*v; const rms = Math.sqrt(s/buf.length);
+    $('tkMic'+k).style.setProperty('--lvl', Math.min(1, rms*12).toFixed(2));
+    const now = performance.now(), loud = rms > 0.02;
+    if (loud){ r.spoke += 16; r.quietSince = 0; } else if (!r.quietSince) r.quietSince = now;
+    // stop after 1.3 s of quiet once they have said something, or at 40 s
+    if ((r.spoke > 300 && r.quietSince && now - r.quietSince > 1300) || now - r.t0 > 40000) return tkStop();
+    r.raf = requestAnimationFrame(loop);
+  };
+  mr.onstop = ()=>tkGot(k, new Blob(chunks, {type: mr.mimeType || 'audio/webm'}), (performance.now() - r.t0)/1000, r.spoke);
+  mr.start(250); loop();
+}
+function tkStop(){
+  const r = tk.rec; if (!r) return; tk.rec = null; cancelAnimationFrame(r.raf);
+  try { r.mr.stop(); } catch(e){} r.stream.getTracks().forEach(t=>t.stop()); r.ac.close && r.ac.close();
+  $('tk'+r.k).classList.remove('rec'); $('tkMic'+r.k).style.removeProperty('--lvl');
+}
+
+/* ---- one turn: speech → text → translation → voice ---- */
+const TK_SYS = (A, B) => `You are a live interpreter for a face-to-face conversation in Saudi Arabia between person A, who speaks ${A.en}, and person B, who speaks ${B.en}.
+You get what one of them just said (from speech-to-text, so it may contain recognition errors) and the recent conversation.
+Translate it for the other person, the way a skilled human interpreter would:
+- Translate the meaning naturally and briefly, in a spoken register that fits the situation. Never word-for-word.
+- Arabic is usually Saudi dialect (Najdi, Hijazi, Southern, Northern/Tabuk, Gulf). Understand dialect words and courtesies and give their real meaning: "أبشر" = "Sure, consider it done"; "يعطيك العافية" = thanks for your effort; "تكفى" = please, I'm asking you; "وش لونك" = how are you; "على خشمي" = gladly, my pleasure; "ما عليه" = never mind / it's OK; "إن شاء الله" = God willing (or a polite "yes, I will" when it answers a request).
+- When translating INTO Arabic, use clear, warm, simple Arabic close to Saudi speech (not stiff classical).
+- Use the conversation so far to fix recognition errors and resolve pronouns.
+- Keep names. Never transliterate Arabic phrases; translate them.
+- If a literal reading would mislead (a joke, an idiom, a cultural point), add a very short note for the listener in the listener's language; otherwise the note is "".
+- If the speech is empty, noise, or makes no sense, return {"unclear":true}.
+Return ONLY JSON: {"src":"what was said, cleaned up, in the speaker's language and script","t":"the translation in the listener's language","note":""}`;
+async function tkTranslate(k, text){
+  const A = tkL(tk.side.A.lang), B = tkL(tk.side.B.lang);
+  const ctx = tk.hist.slice(-8).map(h=>`${h.k}: ${h.src} => ${h.t}`).join('\n');
+  const user = `Recent conversation:\n${ctx || '(start)'}\n\nNow person ${k} (${tkL(tk.side[k].lang).en}) said, for person ${other(k)} (${tkL(tk.side[other(k)].lang).en}):\n${text}`;
+  const r = await fetch(cfg.ckey ? 'https://api.anthropic.com/v1/messages' : PROXY+'/claude', {method:'POST',
+    headers: cfg.ckey ? {'x-api-key':cfg.ckey,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'} : Object.assign({'content-type':'application/json'}, boothHdr()),
+    body: JSON.stringify({model:cfg.cmodel||DEFAULTS.cmodel, max_tokens:800, system:TK_SYS(A, B), messages:[{role:'user', content:user}]})});
+  if (!r.ok){ let t=''; try{ t = await r.text(); }catch(e){} throw new Error('CLAUDE HTTP '+r.status+': '+t.slice(0,200)); }
+  const d = await r.json(), raw = (d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+  const m = raw.match(/\{[\s\S]*\}/); if (!m) throw new Error('CLAUDE: no JSON');
+  return JSON.parse(m[0]);
+}
+async function tkSpeak(k, text){
+  const s = tk.side[k], lang = tkL(tk.side[other(k)].lang).c;
+  const voice = s.voice || TK_VOICES[s.g];
+  const models = [...new Set([TK_FLASH.has(lang) ? 'eleven_flash_v2_5' : cfg.model, cfg.model, 'eleven_multilingual_v2'])];
+  let last;
+  for (const model of models){
+    try {
+      const r = await api(`/text-to-speech/${voice}?output_format=mp3_44100_128`, {method:'POST', headers:{'Content-Type':'application/json','Accept':'audio/mpeg'},
+        body: JSON.stringify({text, model_id:model, voice_settings:{stability:0.5, similarity_boost:s.voice ? 0.9 : 0.75, use_speaker_boost:true}})});
+      return await r.blob();
+    } catch(e){ last = e; if (!/HTTP 4(00|04|22)/.test(e.message)) break; }
+  }
+  throw last;
+}
+async function tkGot(k, blob, secs, spoke){
+  const half = $('tk'+k);
+  if (spoke < 300 || blob.size < 2000){ tk.busy = false; tkRefresh(); return; }   // a tap with nothing said
+  half.classList.add('busy'); $('tkMic'+k).innerHTML = SPIN_SVG; tkRefresh();
+  const t0 = performance.now();
+  try {
+    const heard = await transcribe(await toWav(blob));
+    if (!heard.text){ tkBubble(k, 'sys', tkL(tk.side[k].lang).s[3]); return; }
+    // pressed the other person's button? then it was the other person speaking
+    const det = TK_ISO3[heard.lang] || heard.lang.slice(0,2);
+    if (det && det !== tk.side[k].lang && det === tk.side[other(k)].lang){ half.classList.remove('busy'); $('tkMic'+k).innerHTML = MIC_SVG; k = other(k); $('tk'+k).classList.add('busy'); $('tkMic'+k).innerHTML = SPIN_SVG; log('talk: speaker swapped by language'); }
+    const tr = await tkTranslate(k, heard.text);
+    if (tr.unclear || !tr.t){ tkBubble(k, 'sys', tkL(tk.side[k].lang).s[3]); return; }
+    const o = other(k);
+    tk.hist.push({k, src:tr.src || heard.text, t:tr.t});
+    tkBubble(k, 'me', tr.src || heard.text);
+    const audio = await tkSpeak(k, tr.t).catch(e=>{ log('talk voice: '+e.message); return null; });
+    tkBubble(o, 'them', tr.t, {note: tr.note, play: audio});
+    log(`talk: ${k}→${o} in ${((performance.now()-t0)/1000).toFixed(1)}s`);
+    if (tk.clone) tkKeep(k, blob, secs);
+    if (audio) await tkPlay(audio);
+  } catch(e){ log('talk: '+e.message); tkBubble(k, 'sys', '⚠️ ' + tkL(tk.side[k].lang).s[3]); }
+  finally {
+    for (const x of ['A','B']){ $('tk'+x).classList.remove('busy'); $('tkMic'+x).innerHTML = MIC_SVG; }
+    tk.busy = false; tkRefresh();
+  }
+}
+
+/* ---- own voices: after ~12 s of someone's speech, clone it for the next turns ---- */
+async function tkKeep(k, blob, secs){
+  const s = tk.side[k]; if (s.voice || s.cloning) return;
+  s.audio.push(blob); s.secs += secs;
+  if (s.secs < 12) return;
+  s.cloning = true;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), parts = [];
+    for (const b of s.audio){ const d = await ac.decodeAudioData(await b.arrayBuffer()); parts.push(d.getChannelData(0).slice()); var sr = d.sampleRate; }
+    ac.close && ac.close();
+    const all = new Float32Array(parts.reduce((a,p)=>a+p.length, 0)); let o = 0; for (const p of parts){ all.set(p, o); o += p.length; }
+    const id = await cloneVoice(new File([encodeWav(all, sr, 22050)], 'talk.wav', {type:'audio/wav'}));
+    if (!tk.open){ deleteVoice(id); return; }
+    s.voice = id; s.audio = []; tkRefresh(); log('talk: voice ready for '+k);
+  } catch(e){ log('talk clone: '+e.message); }
+  finally { s.cloning = false; }
+}
+async function tkForgetVoices(){
+  for (const k of ['A','B']){ const s = tk.side[k]; if (s.voice) deleteVoice(s.voice); s.voice = null; s.audio = []; s.secs = 0; }
+}
+
+/* ---- open / close and controls ---- */
+function tkOpen(){
+  tk.open = true; $('talk').hidden = false; document.body.style.overflow = 'hidden';
+  if (!$('tkLangA').options.length) tkFill(); else tkRefresh();
+  if (!tk.hist.length && !$('tkLogA').children.length){ tkBubble('A', 'sys', tkL(tk.side.A.lang).s[0] + ' ↓'); tkBubble('B', 'sys', tkL(tk.side.B.lang).s[0] + ' ↓'); }
+  if (location.hash !== '#talk') history.replaceState(null, '', '#talk');
+}
+function tkClose(){
+  tkStop(); tk.open = false; $('talk').hidden = true; document.body.style.overflow = '';
+  tkForgetVoices(); tk.hist = []; $('tkLogA').innerHTML = ''; $('tkLogB').innerHTML = '';
+  if (location.hash === '#talk') history.replaceState(null, '', location.pathname + location.search);
+}
+for (const k of ['A','B']){
+  $('tkMic'+k).addEventListener('click', ()=>{ if (tk.rec && tk.rec.k === k) tkStop(); else tkStart(k); });
+  $('tkLang'+k).addEventListener('change', e=>{ tk.side[k].lang = e.target.value; tkSave(); tkRefresh(); });
+  $('tkVoice'+k).addEventListener('click', ()=>{ const s = tk.side[k]; if (s.voice) return; s.g = s.g === 'm' ? 'f' : 'm'; tkSave(); tkRefresh(); });
+}
+$('tkFlip').addEventListener('click', ()=>{ const on = $('talk').classList.toggle('face'); $('tkFlip').classList.toggle('on', on); });
+$('tkClone').addEventListener('click', ()=>{
+  tk.clone = !tk.clone; $('tkClone').classList.toggle('on', tk.clone);
+  if (tk.clone) tkBubble('A', 'sys', 'بعد كم جملة، كل واحد يسمع الترجمة بصوت اللي تكلم. الأصوات تنحذف لما تقفل المحادثة.');
+  else tkForgetVoices().then(tkRefresh);
+});
+$('tkClose').addEventListener('click', tkClose);
+$('openTalk').addEventListener('click', tkOpen);
+window.addEventListener('pagehide', ()=>{ if (tk.open) tkForgetVoices(); });
+if (location.hash === '#talk') tkOpen();
+</script>
+
 </body>
 </html>
