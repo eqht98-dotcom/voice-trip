@@ -3119,8 +3119,6 @@ const TK_LANGS = [
   {c:'ko', n:'한국어', en:'Korean', s:['탭하고 말하세요','듣고 있어요…','번역 중…','잘 못 들었어요. 다시 말해 주세요']},
   {c:'no', n:'Norsk', en:'Norwegian (Bokmål)', s:['Trykk og snakk','Lytter…','Oversetter…','Fikk ikke med meg det, gjenta']},
 ];
-// speech-to-text language codes (ISO 639-3) back to ours, to notice when someone pressed the other side's button
-const TK_ISO3 = {ara:'ar',eng:'en',urd:'ur',hin:'hi',ben:'bn',fil:'tl',tgl:'tl',ind:'id',msa:'ms',zsm:'ms',may:'ms',fra:'fr',fre:'fr',spa:'es',por:'pt',deu:'de',ger:'de',ita:'it',tur:'tr',rus:'ru',fas:'fa',per:'fa',pes:'fa',zho:'zh',chi:'zh',cmn:'zh',jpn:'ja',kor:'ko',nor:'no',nob:'no'};
 // the fast voice model covers these; the others use the main model
 const TK_FLASH = new Set(['en','ja','zh','de','hi','fr','ko','pt','it','es','id','tr','tl','ar','ms','ru','no']);
 // ready-made voices until a cloned voice exists (male, female)
@@ -3216,11 +3214,13 @@ Translate it for the other person, the way a skilled human interpreter would:
 - Translate the meaning naturally and briefly, in a spoken register that fits the situation. Never word-for-word.
 - Arabic is usually Saudi dialect (Najdi, Hijazi, Southern, Northern/Tabuk, Gulf). Understand dialect words and courtesies and give their real meaning: "أبشر" = "Sure, consider it done"; "يعطيك العافية" = thanks for your effort; "تكفى" = please, I'm asking you; "وش لونك" = how are you; "على خشمي" = gladly, my pleasure; "ما عليه" = never mind / it's OK; "إن شاء الله" = God willing (or a polite "yes, I will" when it answers a request).
 - When translating INTO Arabic, use clear, warm, simple Arabic close to Saudi speech (not stiff classical).
-- Use the conversation so far to fix recognition errors and resolve pronouns.
-- Keep names. Never transliterate Arabic phrases; translate them.
-- If a literal reading would mislead (a joke, an idiom, a cultural point), add a very short note for the listener in the listener's language; otherwise the note is "".
-- If the speech is empty, noise, or makes no sense, return {"unclear":true}.
-Return ONLY JSON: {"src":"what was said, cleaned up, in the speaker's language and script","t":"the translation in the listener's language","note":""}`;
+- Speech-to-text often mishears: wrong words that sound alike, words cut off, or words written in the wrong language or script (for example an English speaker's words written in Arabic letters, like "أنت" for "and"). Rebuild what the speaker most likely said: think about how each odd word sounds in the speaker's language, what fits the sentence, and what fits the conversation so far.
+- ALWAYS give your best, most likely translation of everything. Never leave a part out, never say a part was unclear, never ask them to repeat, and never mention the speech-to-text. A confident best guess is far more useful than a gap.
+- Use the conversation so far to resolve pronouns, names and short answers ("yes", "that one").
+- Keep names, spelled correctly for the listener's language. Never transliterate Arabic phrases; translate them.
+- The note is only for meaning a literal translation would hide (an idiom, a joke, a cultural point), at most 12 words in the listener's language; otherwise "". It is never about audio or recognition quality.
+- Only when there is no speech at all (empty, or just noise words) return {"unclear":true}.
+Return ONLY JSON: {"src":"what the speaker most likely said, corrected, in the speaker's language and script","t":"the translation in the listener's language","note":""}`;
 async function tkTranslate(k, text){
   const A = tkL(tk.side.A.lang), B = tkL(tk.side.B.lang);
   const ctx = tk.hist.slice(-8).map(h=>`${h.k}: ${h.src} => ${h.t}`).join('\n');
@@ -3247,17 +3247,28 @@ async function tkSpeak(k, text){
   }
   throw last;
 }
+let tkSttModel = 'scribe_v2';
+async function tkHear(blob, lang){
+  const send = async model => {
+    const fd = new FormData();
+    fd.append('model_id', model); fd.append('tag_audio_events', 'false'); fd.append('language_code', lang);
+    fd.append('file', blob, 'speech.wav');
+    return (await api('/speech-to-text', {method:'POST', body:fd})).json();
+  };
+  let r;
+  try { r = await send(tkSttModel); }
+  catch(e){ if (tkSttModel === 'scribe_v1' || !/HTTP 4(00|04|22)/.test(e.message)) throw e; log('talk: scribe_v2 refused, using v1'); tkSttModel = 'scribe_v1'; r = await send(tkSttModel); }
+  return {text: (r.text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s{2,}/g, ' ').trim()};
+}
 async function tkGot(k, blob, secs, spoke){
   const half = $('tk'+k);
   if (spoke < 300 || blob.size < 2000){ tk.busy = false; tkRefresh(); return; }   // a tap with nothing said
   half.classList.add('busy'); tkRefresh();
   const t0 = performance.now();
   try {
-    const heard = await transcribe(await toWav(blob));
+    // the speaker's language is given to speech-to-text: far fewer mixed-up words than letting it guess
+    const heard = await tkHear(await toWav(blob), tk.side[k].lang === 'tl' ? 'fil' : tk.side[k].lang);
     if (!heard.text){ tkBubble(k, 'sys', tkL(tk.side[k].lang).s[3]); return; }
-    // pressed the other person's button? then it was the other person speaking
-    const det = TK_ISO3[heard.lang] || heard.lang.slice(0,2);
-    if (det && det !== tk.side[k].lang && det === tk.side[other(k)].lang){ half.classList.remove('busy'); k = other(k); $('tk'+k).classList.add('busy'); log('talk: speaker swapped by language'); }
     tkTyping(other(k));
     const tr = await tkTranslate(k, heard.text);
     if (tr.unclear || !tr.t){ tkBubble(k, 'sys', tkL(tk.side[k].lang).s[3]); return; }
