@@ -3047,18 +3047,20 @@ retryPending();
 #talk .menu button:active{background:#f1f3f2}
 #talk .menu b{color:#17946c;visibility:hidden}
 #talk .menu .on b{visibility:visible}
-#talk .sheet{position:absolute;inset:0;z-index:2;background:rgba(244,245,242,.97);display:flex;flex-direction:column;padding:16px 18px;animation:tkin .25s ease both}
+#talk .sheet{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:3;width:210px;max-height:min(300px,calc(100% - 70px));background:#fff;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.16);display:flex;flex-direction:column;padding:6px;animation:tkpop .18s ease both}
+@keyframes tkpop{from{opacity:0;transform:translate(-50%,-6px)}}
 #talk .sheet[hidden]{display:none}
-#talk .sheet .grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
-#talk .sheet .grid button{border:0;background:#fff;border-radius:14px;padding:14px 10px;font:inherit;font-size:16px;color:var(--ink);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-#talk .sheet .grid button.on{outline:2px solid var(--tone)}
+#talk .sheet .grid{overflow-y:auto;display:flex;flex-direction:column}
+#talk .sheet .grid button{border:0;background:none;border-radius:9px;padding:9px 12px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;text-align:start;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#talk .sheet .grid button:active{background:#f1f3f2}
+#talk .sheet .grid button.on{color:var(--tone);font-weight:600}
+#talk .sheet .grid button.on::after{content:"✓"}
 @media (min-aspect-ratio:1/1){
   #talk{grid-template-rows:auto 1fr;grid-template-columns:1fr 1fr}
   #talk .mid{grid-column:1/-1;grid-row:1}
   #talk .half.a{grid-column:2;grid-row:2} #talk .half.b{grid-column:1;grid-row:2;background:linear-gradient(180deg,#f8f9fd,var(--tint))}
   #talk.face .half.b{transform:none}
   #talk .menu .flip{display:none}
-  #talk .sheet .grid{grid-template-columns:repeat(3,1fr)}
 }
 .talkbtn{width:auto!important;padding:0 14px;gap:6px;display:inline-flex!important;align-items:center;border-radius:999px!important;font:inherit;font-size:14px}
 .talkbtn svg{width:18px;height:18px}
@@ -3139,7 +3141,7 @@ const MIC_HTML = '<span class="ico">' + MIC_SVG + '</span><span class="bars"><i>
 function tkFill(){
   for (const k of ['A','B']){
     $('tkMic'+k).innerHTML = MIC_HTML;
-    $('tkSheet'+k).querySelector('.grid').innerHTML = TK_LANGS.map(l=>`<button type="button" data-c="${l.c}" dir="${l.rtl ? 'rtl' : 'ltr'}">${l.n}</button>`).join('');
+    $('tkSheet'+k).querySelector('.grid').innerHTML = TK_LANGS.map(l=>`<button type="button" data-c="${l.c}"><bdi>${l.n}</bdi></button>`).join('');
   }
   tkRefresh();
 }
@@ -3310,16 +3312,19 @@ function tkClose(){
 }
 for (const k of ['A','B']){
   $('tkMic'+k).addEventListener('click', ()=>{ if (navigator.vibrate) navigator.vibrate(15); if (tk.rec && tk.rec.k === k) tkStop(); else tkStart(k); });
-  $('tkLang'+k).addEventListener('click', ()=>{ if (!tk.busy) $('tkSheet'+k).hidden = false; });
+  $('tkLang'+k).addEventListener('click', ()=>{ if (!tk.busy){ const sh = $('tkSheet'+k); sh.hidden = !sh.hidden; const on = sh.querySelector('.on'); if (on) on.scrollIntoView({block:'nearest'}); } });
   $('tkSheet'+k).addEventListener('click', e=>{
-    const b = e.target.closest('button[data-c]');
-    if (b){ tk.side[k].lang = b.dataset.c; tkSave(); }
+    const b = e.target.closest('button[data-c]'); if (!b) return;
+    tk.side[k].lang = b.dataset.c; tkSave();
     $('tkSheet'+k).hidden = true; tkRefresh();
   });
 }
 const tkMenu = show => { $('tkMenu').hidden = !show; };
 $('tkMenuBtn').addEventListener('click', e=>{ e.stopPropagation(); tkMenu($('tkMenu').hidden); });
-$('talk').addEventListener('click', e=>{ if (!e.target.closest('#tkMenu') && e.target.id !== 'tkMenuBtn') tkMenu(false); });
+$('talk').addEventListener('click', e=>{
+  if (!e.target.closest('#tkMenu') && e.target.id !== 'tkMenuBtn') tkMenu(false);
+  for (const k of ['A','B']) if (!e.target.closest('#tkSheet'+k) && !e.target.closest('#tkLang'+k)) $('tkSheet'+k).hidden = true;
+});
 $('tkFlip').addEventListener('click', ()=>{ const on = $('talk').classList.toggle('face'); $('tkFlip').classList.toggle('on', on); tkMenu(false); });
 $('tkClone').addEventListener('click', ()=>{
   tk.clone = !tk.clone; tkMenu(false);
